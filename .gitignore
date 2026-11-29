@@ -55,4 +55,5 @@ data/external/
 # Dokumen Pendukung Pameran & Presentasi (Word / Dossier)
 docs/*.docx
 *.docx
+!docs/proposal/template/*.docx
 docs/system_architecture_diagram_v1_badge.svg
