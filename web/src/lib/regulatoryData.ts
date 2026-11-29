@@ -588,18 +588,3 @@ export const OFFICIAL_MODEL_CHAMPIONS: Record<number, ModelChampionMeta> = {
     featureDescription: "Lead Pasar Keputran, autoregresif multi-step, & kalender",
   },
 };
-
-/**
- * Fallback metrik untuk komoditas stabil yang tidak memiliki record tersendiri
- */
-export const DEFAULT_MODEL_METRIC: ModelChampionMeta = {
-  modelName: "Naive Last Value",
-  modelType: "Baseline Deret Waktu",
-  wape: 1.25,
-  accuracy: 98.75,
-  directionalAccuracy: 88.0,
-  volatility: "Stabil",
-  confidenceNote: "Varians Terkendali Pasar Surabaya",
-  isNaive: true,
-  featureDescription: "Baseline persistensi harga pasar acuan",
-};

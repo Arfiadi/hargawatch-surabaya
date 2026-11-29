@@ -1002,109 +1002,12 @@ export async function getLiveForecastDetails(
   }
 }
 
-export async function getLiveForecast(komoditasId: number = 50): Promise<ForecastDayItem[] | null> {
-  const details = await getLiveForecastDetails(komoditasId);
-  return details ? details.forecast : null;
-}
-
 export interface TrendSeriesPoint {
   tanggal: string;
   formattedDate: string;
   price: number;
   isImputed?: boolean;
   isForecast?: boolean;
-}
-
-export interface MultiCommodityTrendSeries {
-  id: string;
-  komoditas_id: number;
-  name: string;
-  color: string;
-  strokeDash?: string;
-  points: TrendSeriesPoint[];
-}
-
-export interface MultiCommodityTrendResult {
-  dates: string[];
-  formattedDates: string[];
-  series: MultiCommodityTrendSeries[];
-  latestSyncDate: string;
-}
-
-export async function getLiveMultiCommodityTrends(pasarId?: number): Promise<MultiCommodityTrendResult | null> {
-  if (!supabase) return null;
-
-  try {
-    const configs = [
-      { id: "beras", komoditas_id: 2, name: "Beras Premium", color: "#004328" },
-      { id: "cabai", komoditas_id: 50, name: "Cabai Rawit", color: "#DC2626" },
-      { id: "bawang", komoditas_id: 39, name: "Bawang Merah", color: "#D97706" },
-      { id: "telur", komoditas_id: 16, name: "Telur Ayam", color: "#4F46E5", strokeDash: "5 3" },
-    ];
-
-    const cids = configs.map(c => c.komoditas_id);
-    let query = supabase
-      .from("fact_forecast")
-      .select("tanggal, komoditas_id, pasar_id, harga_prediksi")
-      .in("komoditas_id", cids);
-
-    if (pasarId && pasarId > 0) {
-      query = query.eq("pasar_id", pasarId);
-    }
-
-    const { data, error } = await query.order("tanggal", { ascending: true });
-
-    if (error || !data || data.length === 0) return null;
-
-    const dates = Array.from(new Set(data.map(d => d.tanggal))).slice(0, 14);
-
-    const monthNames: Record<string, string> = {
-      "01": "Jan", "02": "Feb", "03": "Mar", "04": "Apr", "05": "Mei", "06": "Jun",
-      "07": "Jul", "08": "Agu", "09": "Sep", "10": "Okt", "11": "Nov", "12": "Des"
-    };
-
-    const formattedDates = dates.map(dt => {
-      const parts = dt.split("-");
-      if (parts.length === 3) {
-        return `${parts[2]} ${monthNames[parts[1]] || parts[1]}`;
-      }
-      return dt;
-    });
-
-    const series: MultiCommodityTrendSeries[] = configs.map(cfg => {
-      const rows = data.filter(d => d.komoditas_id === cfg.komoditas_id);
-      const byDate: Record<string, number[]> = {};
-      for (const r of rows) {
-        if (!byDate[r.tanggal]) byDate[r.tanggal] = [];
-        byDate[r.tanggal].push(Number(r.harga_prediksi));
-      }
-
-      const points: TrendSeriesPoint[] = dates.map((dt, idx) => {
-        const arr = byDate[dt] || [];
-        const avg = arr.length > 0 ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
-        return {
-          tanggal: dt,
-          formattedDate: formattedDates[idx],
-          price: avg
-        };
-      });
-
-      return {
-        ...cfg,
-        points
-      };
-    });
-
-    return {
-      dates,
-      formattedDates,
-      series,
-      latestSyncDate: formattedDates[formattedDates.length - 1] || "Data Terkini"
-    };
-  } catch (err) {
-    console.error("Failed to load multi-commodity trends:", err);
-    return null;
-  }
 }
 
 export interface MarketTrendSeries {
