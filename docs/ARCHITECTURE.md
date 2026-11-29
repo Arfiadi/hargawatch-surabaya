@@ -84,7 +84,7 @@ flowchart TB
         
         subgraph DISPATCH ["Distribusi Peringatan"]
             TG["Telegram Alert Dispatcher<br/>(src/safety/alert_generator.py)"]:::safety
-            DB_GOLD[("Supabase Gold Tables<br/>• fact_prediksi_harga<br/>• fact_early_warning")]:::storage
+            DB_GOLD[("Supabase Gold Tables<br/>• fact_forecast<br/>• fact_early_warning")]:::storage
         end
     end
 
@@ -168,6 +168,7 @@ hargawatch-surabaya/
 │   ├── pipeline/                   # Data Pipeline: scraping, download, preprocessing
 │   │   ├── scrape_data.py          # Scraper harga konsumen dari SISKAPERBAPO
 │   │   ├── scrape_produsen.py      # Scraper harga produsen
+│   │   ├── ingestion.py            # Orkestrasi ingesti & UPSERT database
 │   │   ├── download_cuaca.py       # Pengambil data cuaca dari Open-Meteo
 │   │   ├── download_inflasi_bps.py # Pengambil data inflasi dari BPS
 │   │   ├── preprocessing_final.py  # Pembersih, imputasi ffill limit=7, normalisasi
@@ -175,12 +176,14 @@ hargawatch-surabaya/
 │   │
 │   ├── analytics/                  # Logika Analitik & Feature Engineering
 │   │   ├── features.py             # Feature engineering time-series & kalender Ramadan
-│   │   └── metrics.py              # Error Analysis Toolkit (WAPE, PICP, Directional Accuracy)
+│   │   ├── metrics.py              # Error Analysis Toolkit (WAPE, PICP, Directional Accuracy)
+│   │   └── eda_helpers.py          # Fungsi bantu analisis EDA & korelasi
 │   │
 │   ├── models/                     # Logika Pemodelan Machine Learning
 │   │   ├── models.py               # Definisi model GBDT (CatBoost, XGBoost, LightGBM) & Baseline
 │   │   ├── backtest.py             # Walk-forward rolling-origin backtesting engine
-│   │   ├── forecast_engine.py      # Engine forecasting multi-horizon & monotone rearrangement
+│   │   ├── train_production.py     # Pelatihan & pembaruan champion ke registry.json
+│   │   ├── forecast_engine.py      # Engine eksperimen & validasi notebook
 │   │   └── anomaly_detector.py     # Deteksi anomali lonjakan & disparitas harga pasar
 │   │
 │   ├── safety/                     # Sistem Peringatan Dini (Early Warning System)
@@ -189,22 +192,19 @@ hargawatch-surabaya/
 │   │
 │   └── utils/                      # Fungsi Pembantu Umum
 │       ├── ingest_supabase.py      # Koneksi & DDL Supabase PostgreSQL
-│       ├── setup_ml_tables.py      # Setup tabel Gold Layer (fact_forecast, fact_early_warning)
-│       ├── tambah_kalender.py      # Generator dim_kalender (libur nasional, Ramadan)
+│       ├── setup_ml_tables.py      # Setup tabel Gold Layer (fact_forecast, fact_early_warning) + RLS
+│       ├── data_quality.py         # Pengecekan kualitas data notebook/unit test
 │       └── utils_alerting.py       # Wrapper pengiriman notifikasi Bot Telegram
 │
 ├── scripts/                        # ⚙️ Entry Points / Eksekutor (Runner Scripts)
-│   ├── run_daily_pipeline.py       # Master runner harian (scraping -> forecast -> alerting)
+│   ├── run_daily_pipeline.py       # Master runner manual (scraping -> forecast -> alerting)
 │   ├── run_unified_retraining.py   # Retraining terpadu 37 komoditas & ekspor model champion
-│   ├── update_harian.py            # Cron job harian: scrape + upsert ke Supabase
+│   ├── update_harian.py            # Ingest harian: scrape + upsert ke Supabase
 │   ├── update_catchup.py           # Auto-recovery tanggal bolong di database
+│   ├── update_catchup_task.cmd     # Wrapper Task Scheduler harian (catch-up -> forecast -> alert)
 │   ├── run_forecasting.py          # Pipeline peramalan harian & EWS scoring
 │   ├── generate_daily_alerts.py    # Evaluasi risiko & dispatch notifikasi Telegram
-│   └── run_wandb_experiment.py     # Tracker eksperimen ML ke Weights & Biases
-│
-├── config/                         # 🛠️ Konfigurasi Sistem
-│   ├── config.yaml                 # Konfigurasi database, pipeline, & threshold EWS
-│   └── commodities.json            # Master mapping 37 komoditas & champion model
+│   └── update_registry_hashes.py   # Perhitungan digest SHA-256 registry model
 │
 ├── tests/                          # 🧪 Pengujian Otomatis (Pytest)
 │   ├── conftest.py                 # Fixtures & data sintetis untuk pengujian
@@ -217,10 +217,9 @@ hargawatch-surabaya/
 │
 ├── web/                            # 🌐 Frontend Dashboard (Next.js 15 + Tailwind CSS v4)
 │   └── src/
-│       ├── app/                    # Halaman: /, /peta, /forecasting, /early-warning
-│       ├── components/             # UI: SmartShoppingBasket, Header, Footer, dll
-│       ├── data/                   # Mock data cadangan pengembangan
-│       └── lib/                    # Supabase client & data service
+│       ├── app/                    # Halaman: /, /dashboard, /peta, /forecasting, /early-warning
+│       ├── components/             # UI: Header, Footer, SurabayaMap, CommoditySearchSelect, dll
+│       └── lib/                    # Supabase client, dataService, & regulatoryData
 │
 ├── docs/                           # 📖 Dokumentasi Proyek
 │   ├── ARCHITECTURE.md             # (File ini) Peta arsitektur & struktur direktori
@@ -239,4 +238,4 @@ hargawatch-surabaya/
 ```
 
 ## Strategi Deployment (On-Premise)
-Data pipeline dan ML Pipeline dijalankan melalui **Windows Task Scheduler (On-Premise)** menggunakan skrip batch `run_pipeline.bat` setiap pagi hari. Keputusan on-premise (laptop/PC) diambil untuk menghindari pemblokiran *Cloudflare Web Application Firewall (WAF)* pada API Siskaperbapo Jatim jika diakses dari IP Data Center (seperti AWS, DigitalOcean, atau GitHub Actions). Dashboard Web tetap di-*hosting* publik (Vercel) dengan menarik data dari Supabase.
+Data pipeline dan ML Pipeline dijalankan melalui **Windows Task Scheduler (On-Premise)** menggunakan `scripts/setup_task_scheduler.ps1` (`run_background.vbs` → `scripts/update_catchup_task.cmd`) setiap pukul 07:00 WIB & saat login, atau secara manual via skrip batch `run_pipeline.bat` (`scripts/run_daily_pipeline.py`). Keputusan on-premise (laptop/PC) diambil untuk menghindari pemblokiran *Cloudflare Web Application Firewall (WAF)* pada API Siskaperbapo Jatim jika diakses dari IP Data Center (seperti AWS, DigitalOcean, atau GitHub Actions). Dashboard Web tetap di-*hosting* publik (Vercel) dengan menarik data dari Supabase.

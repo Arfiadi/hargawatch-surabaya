@@ -9,7 +9,7 @@
 
 ## 1. Ringkasan Eksekutif & Filosofi Desain
 
-Sistem peramalan harga pangan Kota Surabaya dirancang untuk memberikan proyeksi harga harian hingga **14 hari ke depan ($H+1$ s.d. $H+14$)** bagi 37 komoditas pangan aktif yang dipantau di 6 pasar tradisional (Wonokromo, Genteng, Tambahrejo, Pucang Anom, Pabean, dan Keputran). 
+Sistem peramalan harga pangan Kota Surabaya dirancang untuk memberikan proyeksi harga harian hingga **14 hari ke depan ($H+1$ s.d. $H+14$)** bagi 37 komoditas pangan aktif yang dipantau di 6 pasar tradisional (Wonokromo, Genteng, Tambahrejo, Pucang Anom, Soponyono, dan Keputran). 
 
 Tantangan utama pemodelan harga pangan eceran di tingkat kota meliputi:
 1. **Heterogenitas Dinamika Harga:** Komoditas hortikultura (cabai, bawang) memiliki volatilitas sangat tinggi akibat cuaca dan rantai pasok pendek, sedangkan produk industri (mie instan, susu bubuk) dan komoditas dengan Harga Eceran Tertinggi (HET) memiliki harga flat atau bergerak bertangga (*step-wise*).
@@ -22,11 +22,11 @@ Untuk menjawab tantangan tersebut, sistem menerapkan **Kerangka Kerja Peramalan 
 graph TD
     A["37 Komoditas Aktif Kota Surabaya"] --> B{"Klasifikasi Karakteristik Deret Waktu"}
     
-    B -->|"Jalur A: 31 Komoditas<br/>FMCG, Bahan Pokok HET, Inelastis"| C["Tier 1: Naive Last Value + Adaptive Diffusion Cone"]
-    B -->|"Jalur B: 6 Komoditas<br/>Volatil & Peka Pasokan (Hortikultura)"| D["Tier 2: Dynamic Multi-Step GBDT Quantile Forecaster"]
+    B -->|"Jalur A: 30 Komoditas<br/>FMCG, Bahan Pokok HET, Inelastis"| C["Tier 1: Naive Last Value / 7d SMA + Adaptive Diffusion Cone"]
+    B -->|"Jalur B: 7 Komoditas<br/>Volatil & Telur (Hortikultura + Telur Ayam Ras)"| D["Tier 2: Direct H+7 GBDT Quantile Forecaster (XGBoost / CatBoost)"]
     
-    C --> C1["Proyeksi Median: p50 = P_t<br/>Ketidakpastian: ± z · σ_t · √h<br/>(Lantai Varians ≥ 1.5% atau Rp 100)"]
-    D --> D1["Global Model (6 Pasar Simultan)<br/>Quantile Regression (p10, p50, p90)<br/>Monotone Rearrangement Anti-Crossing<br/>Recursive Autoregressive Horizon H+1 s.d. H+14"]
+    C --> C1["Proyeksi Median: p50 = P_t (atau SMA-7)<br/>Ketidakpastian: ± z · σ_t · √(h/7)<br/>(Lantai Varians ≥ 1.5% atau Rp 100)"]
+    D --> D1["Global Model (6 Pasar Simultan)<br/>Direct Quantile H+7 (p10, p50, p90)<br/>Monotone Rearrangement Anti-Crossing<br/>Persistence Anchor untuk H+1..6 & H+8..14"]
     
     C1 --> E["Sistem Peringatan Dini (EWS Pilar 4) & UI Dashboard Publik"]
     D1 --> E
@@ -34,8 +34,8 @@ graph TD
 
 ### 1.1 Prinsip Parsimoni & Batas Kejenuhan Data (*Data Ceiling*)
 Dalam literatur peramalan deret waktu (Makridakis et al., 2022; Elsayed et al., 2021), model kompleks berbasis *Machine Learning* hanya memberikan keunggulan empiris jika deret waktu memiliki struktur sinyal non-linear yang cukup kuat melebihi tingkat derau (*noise*). 
-- Pada **31 komoditas Jalur A**, model GBDT yang dilatih mengalami fenomena *variance amplification* atau *flat overfit*, di mana model mencoba memprediksi fluktuasi mikro pada data yang secara ekonomi bersifat konstan atau dikendalikan regulasi pemerintah. Model *Naive Last Value* secara empiris terbukti memiliki *Weighted Absolute Percentage Error* (WAPE) terendah dan stabilitas tertinggi.
-- Pada **6 komoditas Jalur B** (Cabai Rawit, Cabai Merah Besar, Cabai Keriting, Bawang Merah, Bawang Putih, dan Tomat), dinamika pasokan, efek hari libur, dan siklus mingguan menghasilkan sinyal non-linear yang kuat, sehingga GBDT menghasilkan perbaikan akurasi terarah (*Directional Accuracy*) yang signifikan dibanding baseline.
+- Pada **30 komoditas Jalur A**, model GBDT yang dilatih mengalami fenomena *variance amplification* atau *flat overfit*, di mana model mencoba memprediksi fluktuasi mikro pada data yang secara ekonomi bersifat konstan atau dikendalikan regulasi pemerintah. Model *Naive Last Value* (29 komoditas) dan *Naive 7d SMA* (1 komoditas) secara empiris terbukti memiliki *Weighted Absolute Percentage Error* (WAPE) terendah atau selisih < 3% relatif terhadap ML (*Parsimony Rule*).
+- Pada **7 komoditas Jalur B** (Cabe Rawit Merah, Cabe Merah Besar, Cabe Merah Keriting, Bawang Merah, Tomat Merah, Buncis, dan Telur Ayam Ras), dinamika pasokan, transmisi pasar induk, efek hari libur, dan siklus mingguan menghasilkan sinyal non-linear yang kuat, sehingga GBDT (XGBoost / CatBoost) memberikan peningkatan akurasi terukur dibanding baseline.
 
 ---
 
@@ -44,11 +44,11 @@ Dalam literatur peramalan deret waktu (Makridakis et al., 2022; Elsayed et al., 
 ### 2.1 Domain Riwayat Data Pasar Surabaya
 Dataset mentah bersumber dari sistem pemantauan harga harian (SP2KP/Siskaperbapo) yang mencakup 6 pasar di Kota Surabaya:
 * **Pasar Induk Sayur:** Keputran (pusat distribusi grosir hortikultura).
-* **Pasar Eceran Utama:** Wonokromo, Genteng, Tambahrejo, Pucang Anom, Pabean.
+* **Pasar Eceran Utama:** Wonokromo, Genteng, Tambahrejo, Pucang Anom, Soponyono.
 
 Secara historis, terdapat variasi tanggal mulai pencatatan (*onboarding*) antar-pasar:
-- Pasar Genteng, Wonokromo, Tambahrejo, Pabean, dan Keputran memiliki riwayat transaksi sejak Januari 2020.
-- Pasar Pucang Anom baru diintegrasikan ke dalam sistem pemantauan resmi pada awal tahun 2024.
+- Pasar Genteng, Wonokromo, Tambahrejo, Pucang Anom, dan Keputran memiliki riwayat transaksi sejak Januari 2020.
+- Pasar Soponyono baru terintegrasi secara penuh ke dalam sistem pemantauan pada Oktober 2022.
 
 Kondisi ini menyebabkan munculnya **17.699 nilai `NaN`** pada matriks panel gabungan awal.
 
@@ -76,24 +76,23 @@ flowchart TD
 
 ## 3. Rekayasa Fitur Tabular (*Feature Engineering*)
 
-Untuk 6 komoditas volatil (Jalur B), model GBDT memproses matriks fitur tabular harian yang dirancang tanpa kebocoran data (*zero data leakage*):
+Untuk **7 komoditas Jalur B** (ML GBDT), model memproses tepat **21 fitur tabular** harian yang dirancang tanpa kebocoran data (*zero data leakage*, tanpa fitur cuaca BMKG):
 
 | Kategori Fitur | Nama Fitur | Deskripsi Matematis / Logika | Peran Domain |
 |---|---|---|---|
-| **Autoregresif (Lags)** | `price_lag_1`, `price_lag_2`, `price_lag_3`, `price_lag_7` | $y_{t-1}, y_{t-2}, y_{t-3}, y_{t-7}$ | Menangkap inersia harga jangka pendek dan autokorelasi mingguan pasar tradisional. |
-| **Statistik Bergerak** | `rolling_mean_7d`, `rolling_std_7d` | $\mu_{t, 7} = \frac{1}{7}\sum_{i=1}^7 y_{t-i}$, $\sigma_{t, 7}$ | Menangkap level harga rata-rata mingguan dan intensitas volatilitas terkini. |
-| **Dinamika Kalender Target** | `dayofweek`, `is_weekend` | Variabel kalender pada tanggal target $t+h$ | Menangkap pola lonjakan belanja rumah tangga di akhir pekan (*weekend demand shock*). |
-| **Siklus Religius & Nasional** | `target_is_libur_nasional`, `target_is_ramadan`, `target_is_pra_ramadan` | Indikator biner kalender Hijriah / SKB 3 Menteri | Menangkap *demand shock* pra-Ramadan (H-14 s.d. H-1) dan hari raya Idulfitri. |
-| **Sinyal Cuaca Tertunda (BMKG)** | `rain_sum_14d`, `rain_lag_28d` | Akumulasi curah hujan masa lalu di sentra produksi Jawa Timur | Mengakomodasi jeda waktu kerusakan tanaman akibat cuaca ekstrem hingga gagal panen di pasar kota. |
+| **Autoregresif (Lags)** | `price_current`, `price_lag_1`, `price_lag_2`, `price_lag_3`, `price_lag_7`, `price_lag_14` | Harga hari origin $y_t$ dan $y_{t-k}$ ($k \in \{1,2,3,7,14\}$) | Menangkap inersia harga jangka pendek dan autokorelasi mingguan/dwimingguan pasar tradisional. |
+| **Statistik Bergerak & Perubahan** | `rolling_mean_7d`, `rolling_std_7d`, `rolling_mean_14d`, `rolling_std_14d`, `pct_change_1d`, `pct_change_7d` | Rata-rata, standar deviasi bergerak 7d/14d (`.shift(1)`), dan delta persentase 1d/7d | Menangkap level harga terbaru, intensitas volatilitas terkini, dan momentum perubahan. |
+| **Transmisi Pasar Induk** | `keputran_price_lag_1`, `keputran_price_lag_2`, `keputran_price_lag_3` | Lag harga grosir dari Pasar Induk Keputran (ID 5) | Menangkap transmisi guncangan pasokan grosir ke pasar ritel Surabaya 1–3 hari lebih awal. |
+| **Siklus Kalender & Hari Raya** | `target_bulan`, `target_is_libur_nasional`, `target_is_ramadan`, `target_is_pra_ramadan`, `target_hari_ke_idulfitri` | Indikator kalender pada tanggal target $t+h$ (SKB 3 Menteri & kalender Hijriah) | Menangkap musiman tahunan dan lonjakan permintaan pra-Ramadan hingga Idulfitri. |
 | **Identitas Spasial** | `pasar_id` | Variabel kategorikal (6 pasar) | Memungkinkan satu *Global Model* menangkap hierarki harga antar-pasar secara simultan. |
 
 ---
 
 ## 4. Metodologi Pemodelan & Inferensi Produksi
 
-### 4.1 Jalur A: Naive Last Value dengan Kerucut Ketidakpastian Adaptif
-Untuk 31 komoditas stabil, proyeksi titik tengah (*median forecast*) dirumuskan sebagai:
-$$\hat{y}_{t+h|t} = y_t, \quad \forall h \in \{1, 2, \dots, 14\}$$
+### 4.1 Jalur A: Naive Last Value / 7d SMA dengan Kerucut Ketidakpastian Adaptif
+Untuk **30 komoditas stabil** (29 `Naive Last Value` + 1 `Naive 7d SMA` untuk Susu Kental Manis Merk Bendera ID 20), proyeksi titik tengah (*median forecast*) menggunakan persistence/SMA-7:
+$$\hat{y}_{t+h|t} = y_t \quad (\text{atau } \text{SMA}_{7d}(y_t) \text{ untuk ID 20}), \quad \forall h \in \{1, 2, \dots, 14\}$$
 
 Rentang ketidakpastian dibangun menggunakan model difusi volatilitas (*Brownian Motion Uncertainty Cone*):
 $$p_{10}(t+h) = \max\left(0, y_t - z_{0.10} \cdot \sigma_t \cdot \sqrt{h}\right)$$
@@ -101,7 +100,7 @@ $$p_{90}(t+h) = y_t + z_{0.90} \cdot \sigma_t \cdot \sqrt{h}$$
 di mana $z_{0.90} = 1.2816$ dan $\sigma_t = \max\left(\text{std}_{30d}(y), 0.015 \cdot y_t, \text{Rp } 100\right)$. Penerapan batas bawah varians minimum (*adaptive variance floor*) memastikan kerucut ketidakpastian tidak runtuh menjadi nol (*zero-width interval*) pada produk yang mengalami stagnasi pencatatan historis.
 
 ### 4.2 Jalur B: Champion GBDT Direct H+7
-Untuk komoditas volatil yang memiliki champion GBDT di registry, model dilatih untuk target langsung H+7 menggunakan algoritma *Gradient Boosted Decision Trees* (LightGBM / XGBoost / CatBoost) dengan *Pinball Loss (Quantile Objective)* pada tingkat kuantil $\alpha \in \{0.10, 0.50, 0.90\}$. Metrik champion pada registry adalah metrik benchmark untuk horizon tersebut, bukan bukti akurasi horizon lain:
+Untuk **7 komoditas** yang memiliki champion GBDT di registry, model dilatih untuk target langsung H+7 menggunakan algoritma *Gradient Boosted Decision Trees* (**XGBoost / CatBoost** sebagai champion produksi aktif; kandidat LightGBM dievaluasi saat tournament tetapi tidak terpilih sebagai champion di registry saat ini) dengan *Pinball Loss (Quantile Objective)* pada tingkat kuantil $\alpha \in \{0.10, 0.50, 0.90\}$. Metrik champion pada registry adalah metrik benchmark untuk horizon tersebut, bukan bukti akurasi horizon lain:
 $$\mathcal{L}_\alpha(y, \hat{y}) = \max\left(\alpha (y - \hat{y}), (1 - \alpha)(\hat{y} - y)\right)$$
 
 #### Penjaminan Monotonitas Kuantil via *Monotone Rearrangement*
@@ -155,8 +154,8 @@ Evaluasi kinerja model menggunakan metrik terstandarisasi:
 ## 6. Integrasi dengan Early Warning System (EWS)
 
 Hasil proyeksi peramalan disalurkan secara langsung ke mesin inferensi EWS (`src/safety/early_warning.py`):
-- **Jalur B (6 Komoditas Volatil):** Proyeksi median $p_{50}$ pada horizon $H+7$ digunakan untuk menghitung laju kenaikan masa depan (*Projected Growth*), sedangkan kuantil atas $p_{90}$ dievaluasi terhadap rekor harga tertinggi 90 hari (*historical 90-day peak*) untuk mendeteksi risiko ekor (*tail-risk alarm*).
-- **Jalur A (31 Komoditas Stabil):** Proyeksi median konstan dengan batas atas kuantil difusi $p_{90}(H+7)$ bertindak sebagai radar penangkap anomali harga pangan pokok.
+- **Jalur B (7 Komoditas Champion GBDT — 6 Hortikultura + Telur Ayam Ras):** Proyeksi median $p_{50}$ pada horizon $H+7$ digunakan untuk menghitung laju kenaikan masa depan (*Projected Growth*), sedangkan kuantil atas $p_{90}$ dievaluasi terhadap rekor harga tertinggi 90 hari (*historical 90-day peak*) untuk mendeteksi risiko ekor (*tail-risk alarm*). *(Catatan: di sisi kalibrasi ambang EWS `early_warning.py`, 6 komoditas hortikultura diklasifikasikan sebagai `VOLATILE_KOMODITAS_IDS`, sedangkan Telur Ayam Ras masuk `MODERATE_KOMODITAS_IDS`.)*
+- **Jalur A (30 Komoditas Stabil / Baseline):** Proyeksi median konstan/SMA-7 dengan batas atas kuantil difusi $p_{90}(H+7)$ bertindak sebagai radar penangkap anomali harga pangan pokok.
 - **Entitas Tidak Aktif:** Lapak atau pasar yang tidak mencatat transaksi $>7$ hari secara otomatis dikecualikan dari komputasi EWS untuk menghindari alarm palsu (*false positive suppression*).
 
 ---

@@ -3,7 +3,8 @@
 
 > **Tanggal Evaluasi:** 2026-11-01 00:10:19  
 > **Cakupan:** 37 Komoditas Pangan Aktif di 6 Pasar Tradisional Kota Surabaya  
-> **Protokol:** Walk-Forward Rolling-Origin Backtesting (Horizon H+7, Evaluasi 2025–2026, Step 14 Hari)
+> **Protokol:** Walk-Forward Rolling-Origin Backtesting (Horizon H+7, Evaluasi 2025–2026, Step 14 Hari)  
+> **Dokumen Ringkasan Primer:** Lihat [`docs/klasifikasi_hasil_forecasting.md`](../klasifikasi_hasil_forecasting.md) untuk klasifikasi taksonomi 4 kategori. Laporan ini memuat rincian komparasi 6 kandidat model per komoditas.
 
 ---
 

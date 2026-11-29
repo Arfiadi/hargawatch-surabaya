@@ -18,7 +18,7 @@ Paket analitik dan rekayasa fitur yang mentransformasikan data harga tabular har
 ## Interface
 
 ### Feature Engineering Pipeline ([`features.py`](./features.py))
-- `load_raw_datasets(force_db: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]`: Mengembalikan `(df_harga, df_kal, df_cuaca)`. Mengutamakan cache CSV lokal; fallback ke database atau generator deterministik mock.
+- `load_raw_datasets(force_db: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]`: Mengembalikan `(df_harga, df_kal, df_cuaca)`. Mengutamakan cache CSV lokal (atau Supabase jika `force_db=True`); bersifat **fail-closed** (`raise RuntimeError` bila DB dan cache lokal gagal). Generator *mock* hanya aktif jika `HARGAWATCH_ALLOW_MOCK=1` diset eksplisit untuk CI/testing offline.
 - `prepare_base_series(df_harga, komoditas_id=None, pasar_id=None) -> pd.DataFrame`: Menyiapkan panel data terurut kronologis.
 - `build_lag_features(df: pd.DataFrame) -> pd.DataFrame`:
   - Fitur lag harga: `price_lag_1`, `price_lag_2`, `price_lag_3`, `price_lag_7`, `price_lag_14`.

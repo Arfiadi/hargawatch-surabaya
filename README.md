@@ -6,7 +6,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4.0-38B2AC?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![PostgreSQL](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/)
 [![Dataset](https://img.shields.io/badge/Dataset-2020--2026%20%C2%B7%20476k%2B%20baris-4479A1)](https://siskaperbapo.jatimprov.go.id)
-[![Tests](https://img.shields.io/badge/Tests-94%20Passed-brightgreen)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-112%20Collected-brightgreen)](tests/)
 [![Pipeline](https://img.shields.io/badge/Pipeline-Windows%20Task%20Scheduler-success)](run_pipeline.bat)
 
 Platform intelijen harga pangan, peramalan multi-step, dan sistem peringatan dini (*Early Warning System*) berbasis AI/ML untuk Kota Surabaya. 
@@ -40,7 +40,6 @@ flowchart TD
          EWS -->|Upsert fact_early_warning| DB
          EWS --> TG["Telegram Alert Bot<br>(scripts/generate_daily_alerts.py)"]
      end
-    end
 
     subgraph CONSUMER["4. Presentation Layer (Web & Alerting)"]
         DB -->|Row Level Security / Anon Key| WEB["Web Application<br>(Next.js 15 + Tailwind CSS v4)"]
@@ -111,7 +110,7 @@ Setiap pembaruan atau rilis wajib lulus seluruh gerbang verifikasi deterministik
 # Aktifkan virtual environment
 .venv\Scripts\activate   # Windows
 
-# Jalankan seluruh unit dan integration test suite (94 deterministic tests)
+# Jalankan seluruh unit dan integration test suite (112 deterministic tests collected)
 pytest tests/ -v
 
 # Jalankan test khusus EWS dan Forecasting Engine

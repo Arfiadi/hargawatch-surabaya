@@ -12,7 +12,7 @@ The `web/` package is the user-facing analytics and consumer decision-support la
 - **Public Intelligence Dashboard (`/`):** Real-time city food stability summary, mini price ticker for top staples, Best Price Finder across Surabaya's 6 strategic markets, and an interactive Smart Shopping Basket simulation (calculating per-trip and monthly household savings for single-market vs. multi-market shopping).
 - **Spatial Map & Price Disparity Engine (`/peta`):** Interactive Leaflet GIS visualization mapping the 6 municipal markets (Keputran, Wonokromo, Genteng, Pucang Anom, Tambahrejo, Soponyono), zone clustering (Pusat, Selatan, Timur, Utara), and dynamic inter-market price disparity calculation with commodity-specific risk thresholds.
 - **Early Warning & Risk Matrix (`/early-warning`):** Real-time monitoring of TPID 4-pillar composite risk scores (Trend, Volatility, Anomaly, Forecast) with alert classification (`NORMAL`, `WASPADA`, `TINGGI`/`SIAGA`) and actionable market intervention recommendations.
-- **Forecasting & Trajectory Viewer (`/forecasting`):** 14-day multi-step horizon price projections with LightGBM/CatBoost prediction intervals (P10/P90), official government benchmark comparisons (HAP Bapanas / HET Kemendag), and East Java agricultural supply corridor insights.
+- **Forecasting & Trajectory Viewer (`/forecasting`):** 14-day multi-step horizon price projections with XGBoost/CatBoost prediction intervals (P10/P90), official government benchmark comparisons (HAP Bapanas / HET Kemendag), and East Java agricultural supply corridor insights.
 
 ---
 
@@ -49,7 +49,7 @@ All data operations are centralized in [`src/lib/dataService.ts`](./src/lib/data
 - **Service Role Prohibition:** The PostgreSQL `SERVICE_ROLE_KEY` is strictly forbidden in client-side code to maintain Row-Level Security (RLS) guarantees.
 - **Zero Lookahead Bias:** In historical data visualization (`dataService.ts`), missing data points carry forward strictly flat without backward-filling or lookahead interpolation.
 - **Representative Market Check:** Disparity metrics require at least 3 of 6 markets reporting (`reportedCount >= 3`); otherwise marked non-representative.
-- **Mock Fixture ID Space:** Static mock fixtures in [`src/data/mockData.ts`](./src/data/mockData.ts) define 8 sample commodities with synthetic sequential keys (IDs 1–8) for offline UI development and layout verification, distinct from the sparse production keys (up to ID 96) in Supabase.
+- **Production Key Space:** Commodity IDs map to the sparse official SISKAPERBAPO catalog in Supabase (`dim_komoditas`, 37 active commodities up to ID 96).
 - **Group-Specific Disparity Thresholds:**
   - Pangan Pokok Ber-HET (Beras, Minyak, Gula): High Disparity >= 6%, Med >= 3%.
   - Hortikultura Volatil (Cabai, Bawang): High Disparity >= 22%, Med >= 12%.
@@ -73,7 +73,7 @@ All data operations are centralized in [`src/lib/dataService.ts`](./src/lib/data
 # Development server
 npm run dev
 
-# Production build & static page compilation (Must compile 8/8 static pages)
+# Production build & static page compilation
 npm run build
 
 # Next.js ESLint verification

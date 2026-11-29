@@ -9,7 +9,7 @@
 
 ## 1. Pendahuluan & Filosofi Desain EWS
 
-Tujuan utama sistem *Early Warning System* (EWS) HargaWatch Surabaya bukanlah memprediksi nominal harga tunggal, melainkan **menerjemahkan dinamika spasial pasar, momentum volatilitas, dan estimasi kuantil ketidakpastian masa depan ke dalam sinyal peringatan operasional (NORMAL, WASPADA, TINGGI)**. Sinyal ini dirancang secara adil dan objektif untuk seluruh **37 komoditas pangan aktif** yang dipantau di 6 pasar tradisional Kota Surabaya (Pasar Wonokromo, Genteng, Tambahrejo, Pucang Anom, Pabean, dan Pasar Induk Keputran).
+Tujuan utama sistem *Early Warning System* (EWS) HargaWatch Surabaya bukanlah memprediksi nominal harga tunggal, melainkan **menerjemahkan dinamika spasial pasar, momentum volatilitas, dan estimasi kuantil ketidakpastian masa depan ke dalam sinyal peringatan operasional (NORMAL, WASPADA, TINGGI)**. Sinyal ini dirancang secara adil dan objektif untuk seluruh **37 komoditas pangan aktif** yang dipantau di 6 pasar tradisional Kota Surabaya (Pasar Wonokromo, Genteng, Tambahrejo, Pucang Anom, Soponyono, dan Pasar Induk Keputran).
 
 ### Prinsip Operasional EWS:
 1. **Objektivitas Terukur:** Menggunakan sistem penilaian deterministik (0–100 poin) yang dapat diaudit, bebas dari penilaian subjektif surveyor lapangan.
@@ -111,8 +111,8 @@ Pilar 4 merupakan pilar paling dominan yang mengonsumsi hasil keluaran dari **Pi
 flowchart TD
     ForecastOutput["Hasil Peramalan Horizon H+7"] --> Router{"Jalur Komoditas"}
     
-    Router -->|"Jalur B: 6 Komoditas Volatil"| GBDT["Output GBDT Monotone Rearrangement:<br/>- Median Forecast (p50)<br/>- Upper Quantile Tail-Risk (p90)"]
-    Router -->|"Jalur A: 31 Komoditas Stabil"| NaiveCone["Output Naive + Diffusion Cone:<br/>- Median Forecast (p50 = P_t)<br/>- Upper Diffusion Bound (p90 = P_t + z · σ · √7)"]
+    Router -->|"Jalur B: 7 Komoditas Champion GBDT"| GBDT["Output GBDT Monotone Rearrangement:<br/>- Median Forecast (p50)<br/>- Upper Quantile Tail-Risk (p90)"]
+    Router -->|"Jalur A: 30 Komoditas Baseline"| NaiveCone["Output Naive / SMA-7 + Diffusion Cone:<br/>- Median Forecast (p50 = P_t)<br/>- Upper Diffusion Bound (p90 = P_t + z · σ · √7)"]
     
     GBDT --> EvalA["Komponen A: Proyeksi Kenaikan Median (20 Poin)<br/>(Volatil ≥ 15%, Moderat ≥ 8%, Pokok ≥ 4%)"]
     GBDT --> EvalB["Komponen B: Tail-Risk Rekor Tertinggi 90 Hari (20 Poin)<br/>(p90 > Max_90d)"]
@@ -182,4 +182,4 @@ Kinerja EWS diuji secara empiris melalui pengujian historis (*historical backtes
 4. **Tim Pengendali Inflasi Daerah (TPID) Kota Surabaya.** (2024). *Laporan Monitoring Pasokan dan Stabilisasi Harga Pangan Strategis*. Bagian Perekonomian dan Sumber Daya Alam Kota Surabaya.
 
 ---
-*Implementasi teknis: [`src/safety/early_warning.py`](file:///d:/ARFI/Kuliah/Project/project-semester5/hargawatch-surabaya/src/safety/early_warning.py).*
+*Implementasi teknis: [`src/safety/early_warning.py`](../src/safety/early_warning.py).*

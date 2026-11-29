@@ -17,7 +17,7 @@ Treat the current repository, existing tests, operational configs, and explicit 
 ```text
 hargawatch-surabaya/
 ├── AGENTS.md                  # Project-wide agent rules and document index
-├── config/                    # Non-secret configuration (commodities.json, config.yaml)
+├── data/processed/            # Dimension lookups (dim_komoditas.csv, dim_pasar.csv) & local caches
 ├── src/
 │   ├── pipeline/              # Ingestion, robust fetcher, cleaner, scrapers
 │   ├── models/                # Forecast engine, backtesting, anomaly detector, training
@@ -50,7 +50,7 @@ Read documents only when relevant to the task. Verify that a file exists before 
 
 | Document | When to Read |
 |---|---|
-| [`README.md`](./README.md) & [`README_dev.md`](./README_dev.md) | Initial repository onboarding, setup instructions, or environment setup. |
+| [`README.md`](./README.md) | Initial repository onboarding, setup instructions, or environment setup. |
 | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | Modifying component boundaries, data layer interactions, or Supabase database integration. |
 | [`docs/PRD_HargaWatch_v2.md`](./docs/PRD_HargaWatch_v2.md) | Adding or modifying functional requirements, user stories, or platform metrics. |
 | [`docs/forecasting_methodology.md`](./docs/forecasting_methodology.md) | Touching feature engineering, GBDT multi-step quantiles, lead features, or model training. |
@@ -64,9 +64,9 @@ Read documents only when relevant to the task. Verify that a file exists before 
 
 1. **Scraping Infrastructure (Cloudflare WAF Block):**
    * SISKAPERBAPO blocks datacenter IPs (HTTP 403 Forbidden).
-   * **Do NOT move scraping to GitHub Actions.** Daily ingestion is strictly On-Premise via Windows Task Scheduler executing `scripts/run_daily_pipeline.py`.
+   * **Do NOT move scraping to GitHub Actions.** Daily ingestion is strictly On-Premise via Windows Task Scheduler (`scripts/setup_task_scheduler.ps1` → `scripts/run_background.vbs` → `scripts/update_catchup_task.cmd`) or manual unified runner (`run_pipeline.bat` → `scripts/run_daily_pipeline.py`).
 2. **Model Deserialization Security:**
-   * Any loading of `.pkl` files in `scripts/run_forecasting.py` must enforce directory path containment strictly within `MODEL_DIR` (`resolved_path.is_relative_to(MODEL_DIR.resolve())`) and enforce mandatory SHA-256 integrity digests against `models/forecasting/registry.json` for all non-Naive champion models (fail-closed before `pickle.load`). The 10 champion `.pkl` blobs are tracked in Git as verified model artifacts.
+   * Any loading of `.pkl` files in `scripts/run_forecasting.py` must enforce directory path containment strictly within `MODEL_DIR` (`resolved_path.is_relative_to(MODEL_DIR.resolve())`) and enforce mandatory SHA-256 integrity digests against `models/forecasting/registry.json` for all non-Naive champion models (fail-closed before `pickle.load`). The 7 champion `.pkl` blobs are tracked in Git as verified model artifacts.
 3. **Database Security & Access Control:**
    * PostgreSQL tables in Supabase (`fact_forecast`, `fact_early_warning`, `fact_harga_pasar`) have Row-Level Security (RLS) enabled.
    * Client-side queries use the public anonymous/publishable key (`sb_publishable_...`). Ingestion and administrative mutations use the private service role key strictly from local `.env`.
@@ -111,7 +111,7 @@ Run tests before declaring any task complete. Never skip, delete, or weaken asse
 .venv\Scripts\activate   # Windows
 # source .venv/bin/activate # Linux/macOS
 
-# Run complete test suite (94+ unit and integration tests)
+# Run complete test suite (112 unit and integration tests)
 pytest tests/ -v
 
 # Run targeted test suites
