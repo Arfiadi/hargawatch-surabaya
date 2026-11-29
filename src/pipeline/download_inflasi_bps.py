@@ -16,7 +16,7 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
 API = "https://webapi.bps.go.id/v1/api"
 DOMAIN = "0000"
 OUT_DIR = BASE_DIR / "data" / "external" / "inflasi"
@@ -70,7 +70,7 @@ def main(argv=None):
     if not key:
         print("BPS_API_KEY belum di-set di .env -> tidak bisa cek via WebAPI.")
         print("Fallback manual: unduh CSV dari browser, taruh di data/external/inflasi/,")
-        print("lalu jalankan preprocessing_final.py + update_catchup.py.")
+        print("lalu jalankan: python -m src.pipeline.preprocessing_final && python scripts/update_catchup.py.")
         return 0
 
     tabel = cari_tabel_inflasi_m2m(key)
@@ -92,7 +92,7 @@ def main(argv=None):
         if updt_dt and updt_dt > batas:
             print(f"\n>> BPS sudah menerbitkan data baru (update {updt} > data lokal {th}-{bl:02d})")
             print(">> AKSI: unduh CSV terbaru via browser ke data/external/inflasi/,")
-            print("   lalu: python scripts/preprocessing_final.py && python scripts/update_catchup.py")
+            print("   lalu: python -m src.pipeline.preprocessing_final && python scripts/update_catchup.py")
         else:
             print(f"\n>> Data lokal ({th}-{bl:02d}) sudah terbaru, tidak ada bulan baru.")
     if args.debug:

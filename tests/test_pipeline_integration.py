@@ -22,8 +22,11 @@ def test_supabase_connection_and_schema():
             """)
             forecast_cols = {row[0]: row[1] for row in cur.fetchall()}
             
-            # Wajib ada kolom-kolom utama
-            required_forecast_cols = ['tanggal_prediksi', 'horizon_hari', 'harga_prediksi', 'batas_bawah', 'batas_atas', 'wape_historis']
+            # Wajib ada kolom-kolom utama sesuai DDL production (setup_ml_tables.py)
+            required_forecast_cols = [
+                'tanggal', 'pasar_id', 'komoditas_id', 'horizon',
+                'harga_prediksi', 'batas_bawah', 'batas_atas', 'model_name'
+            ]
             for col in required_forecast_cols:
                 assert col in forecast_cols, f"Kolom {col} hilang di tabel fact_forecast Supabase"
 
@@ -35,8 +38,12 @@ def test_supabase_connection_and_schema():
             """)
             warning_cols = {row[0]: row[1] for row in cur.fetchall()}
             
-            # Wajib ada kolom-kolom status risiko
-            required_warning_cols = ['tanggal_evaluasi', 'skor_komposit', 'status_peringatan', 'rekomendasi_aksi']
+            # Wajib ada kolom-kolom status risiko sesuai DDL production (setup_ml_tables.py)
+            required_warning_cols = [
+                'tanggal', 'pasar_id', 'komoditas_id',
+                'skor_tren', 'skor_volatilitas', 'skor_anomali', 'skor_prediksi',
+                'total_skor', 'status_warning'
+            ]
             for col in required_warning_cols:
                 assert col in warning_cols, f"Kolom {col} hilang di tabel fact_early_warning Supabase"
 

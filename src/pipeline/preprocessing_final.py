@@ -67,7 +67,7 @@ def buat_kalender(tanggal_min, tanggal_maks):
     semua = pd.date_range(tanggal_min, tanggal_maks, freq="D")
     libur = holidays.ID(years=range(semua.min().year, semua.max().year + 1),
                         categories=(holidays.PUBLIC, holidays.GOVERNMENT))
-    # Rentang Ramadan sesuai SKB 3 Menteri (sama dengan tambah_kalender.py)
+    # Rentang Ramadan sesuai SKB 3 Menteri
     ramadan_ranges = [ 
         (date(2020, 4, 24), date(2020, 5, 23)),
         (date(2021, 4, 13), date(2021, 5, 12)),
