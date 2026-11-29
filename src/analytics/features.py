@@ -161,9 +161,12 @@ def load_raw_datasets(force_db: bool = False) -> Tuple[pd.DataFrame, pd.DataFram
         check_dataset_manifest()
         df_h = pd.read_csv(DATA_PROCESSED / "fact_harga_pasar.csv", parse_dates=["tanggal"])
         df_k = pd.read_csv(DATA_PROCESSED / "dim_kalender.csv", parse_dates=["tanggal"])
-        path_cuaca = DATA_EXTERNAL / "cuaca" / "cuaca_surabaya.csv"
-        if path_cuaca.exists():
-            df_c = pd.read_csv(path_cuaca, parse_dates=["tanggal"])
+        path_cuaca_silver = DATA_PROCESSED / "fact_cuaca.csv"
+        path_cuaca_ext = DATA_EXTERNAL / "cuaca" / "cuaca_surabaya.csv"
+        if path_cuaca_silver.exists():
+            df_c = pd.read_csv(path_cuaca_silver, parse_dates=["tanggal"])
+        elif path_cuaca_ext.exists():
+            df_c = pd.read_csv(path_cuaca_ext, parse_dates=["tanggal"])
         else:
             df_c = pd.DataFrame(columns=["tanggal", "curah_hujan_mm", "suhu_mean_c"])
         return df_h, df_k, df_c

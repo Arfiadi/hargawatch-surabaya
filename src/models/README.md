@@ -9,7 +9,7 @@
 Modul pemodelan prediktif dan deteksi anomali harga yang mencakup:
 - Peramalan multi-step trajectory ($H=1..14$ hari ke depan).
 - Estimasi kuantil ketidakpastian ($p_{10}$ lower bound, $p_{50}$ median expectation, $p_{90}$ upper bound / tail risk).
-- Strategi routing champion terverifikasi: Naive Last Value / SMA untuk komoditas stabil ber-HET, dan Gradient Boosted Decision Trees (LightGBM/CatBoost) untuk komoditas volatil.
+- Strategi routing champion terverifikasi: Naive Last Value / SMA-7 untuk 30 komoditas stabil, dan Gradient Boosted Decision Trees (**XGBoost / CatBoost**) untuk 7 komoditas champion ML.
 - Validasi walk-forward rolling-origin tanpa data leakage masa depan.
 - Deteksi anomali statistik berbasis left-aligned Z-score, Tukey IQR fences, dan day-over-day price jump.
 
@@ -36,6 +36,9 @@ Implementasi kelas:
 - `resolve_commodity(commodity_name: Union[str, int]) -> Tuple[int, str]`: Normalisasi penamaan dan pencarian ID komoditas.
 - `run_walk_forward_backtest(...) -> Tuple[pd.DataFrame, pd.DataFrame]`: Menjalankan evaluasi rolling-origin window maju. Mengembalikan `(df_summary, df_predictions)`.
 
+### Production Training & Registry Exporter ([`train_production.py`](./train_production.py))
+- `train_champion_model(...)` & `update_local_registry(...)`: Melatih model GBDT terbaik, mengekspor `.pkl`, menghitung digest SHA-256, dan memperbarui `models/forecasting/registry.json`.
+
 ### High-Level Experiment Runner ([`forecast_engine.py`](./forecast_engine.py))
 - `ForecastEngine` & `run_experiment()`: Mengatur perbandingan multi-model, ablasi fitur (Keputran lead, kalender Islam, cuaca), dan logging eksperimen ke Weights & Biases (W&B).
 
@@ -50,7 +53,7 @@ Implementasi kelas:
 
 ## Invariants
 
-- **Quantile Monotonicity Constraint:** Output kuantil wajib memenuhi $\text{batas\_bawah} \le \text{harga\_prediksi} \le \text{batas\_atas}$. Bila terjadi quantile crossing, dilakukan koreksi monotonik otomatis via clipping.
+- **Quantile Monotonicity Constraint:** Output kuantil wajib memenuhi $\text{batas\_bawah} \le \text{harga\_prediksi} \le \text{batas\_atas}$. Bila terjadi quantile crossing, dilakukan penataan ulang monoton (*Monotone Rearrangement* via sorting, bukan pemotongan/clipping sepihak).
 - **Strict Temporal Origin Isolation:** Evaluasi walk-forward hanya melatih model menggunakan data dengan tanggal sebelum titik $t$.
 - **Graceful Optional Dependency Handling:** Library eksternal non-inti (`xgboost`, `catboost`, `statsforecast`) diproteksi dengan guard boolean (`HAS_XGBOOST`, dll.) sehingga sistem tetap berjalan stabil dengan model alternatif.
 

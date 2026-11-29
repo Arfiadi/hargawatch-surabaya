@@ -18,6 +18,7 @@ htmlcov/
 
 # Data (Tetap lokal, di-generate ulang via script)
 data/raw/
+data/interim/
 data/processed/*
 !data/processed/dim_komoditas.csv
 !data/processed/dim_pasar.csv
@@ -27,6 +28,8 @@ data/**/*.json
 logs/
 catboost_info/
 wandb/
+artifacts/
+experiments/*.json
 models/**/*.pkl
 *.pkl
 

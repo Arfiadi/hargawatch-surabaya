@@ -17,10 +17,10 @@ Kelompok ini merupakan kebutuhan dasar dengan bobot konsumsi tertinggi, yang per
 
 ## 🥩 Kelompok Protein Hewani
 Sangat dipengaruhi oleh biaya pakan (jagung/kedelai), cuaca ekstrem, dan lonjakan permintaan pada hari raya (Ramadan, Idul Fitri, Nataru).
-* Daging Ayam Ras *(Target Eksperimen)*
+* Daging Ayam Ras
 * Daging Ayam Kampung
 * Daging Sapi Paha Belakang
-* Telur Ayam Ras *(Target Eksperimen)*
+* Telur Ayam Ras *(Champion ML: XGBoost p50)*
 * Telur Ayam Kampung
 
 ## 🐟 Kelompok Perikanan
@@ -34,13 +34,13 @@ Suplai komoditas ini bergantung pada kondisi cuaca maritim (gelombang tinggi, ba
 
 ## 🌶️ Kelompok Sayuran & Bumbu Dapur (Hortikultura)
 Kelompok **paling bergejolak (Volatile Foods)**. Sangat rentan terhadap anomali cuaca (banjir, La Nina, kemarau panjang) dan umur simpannya yang pendek (mudah busuk). Sering menjadi penyumbang utama inflasi/deflasi.
-* Cabe Rawit Merah *(Target Eksperimen Utama)*
-* Cabe Merah Besar
-* Cabe Merah Keriting
-* Bawang Merah *(Target Eksperimen)*
-* Bawang Putih Sinco/Honan *(Target Eksperimen)*
-* Tomat Merah
-* BUNCIS
+* Cabe Rawit Merah *(Champion ML: XGBoost p50)*
+* Cabe Merah Besar *(Champion ML: CatBoost p50)*
+* Cabe Merah Keriting *(Champion ML: CatBoost p50)*
+* Bawang Merah *(Champion ML: CatBoost p50)*
+* Bawang Putih Sinco/Honan
+* Tomat Merah *(Champion ML: XGBoost p50)*
+* BUNCIS *(Champion ML: XGBoost p50)*
 * KENTANG
 * KOL/KUBIS
 * WORTEL
@@ -61,4 +61,4 @@ Kelompok ini cenderung stabil dan harganya ditentukan oleh produsen besar serta 
 ---
 
 ### Catatan Penggunaan ML
-Meskipun sistem menarik 37 komoditas, model eksperimen *Forecasting & Early Warning System* (EWS) akan difokuskan secara khusus pada kelompok **Protein Hewani** dan **Hortikultura** karena karakteristik volatilitasnya yang tinggi dan dampak signifikannya terhadap inflasi harian masyarakat Surabaya.
+Seluruh 37 komoditas tetap ditarik, di-forecast (H+1..H+14), dan dievaluasi oleh sistem EWS setiap hari. Berdasarkan evaluasi *Parsimony Rule* pada [`models/forecasting/registry.json`](../models/forecasting/registry.json), **7 komoditas** menggunakan model ML GBDT terkalibrasi (6 komoditas hortikultura volatil + Telur Ayam Ras), sementara **30 komoditas lainnya** menggunakan *baseline robust* (29 `Naive Last Value` + 1 `Naive 7d SMA`).

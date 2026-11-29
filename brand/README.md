@@ -35,7 +35,8 @@ Logo HargaWatch merefleksikan peran platform sebagai **Intelijen Harga Pangan & 
 - `hargawatch-symbol-square.svg` & `.png`: Avatar sosial media dengan optical padding seimbang.
 - `hargawatch-symbol-app-icon.svg` & `.png`: Ikon aplikasi dengan rounded tile hijau `#004328`.
 
-### Web & PWA Icons Kit (`/brand/variants/` & `/web/public/`)
+### Web & PWA Icons Kit (`/brand/variants/`)
+*(Catatan: aset aktif di `/web/public/` saat ini hanya `logo-symbol.svg` dan `landing/hargawatch-device-stack.png`, ditambah `web/src/app/favicon.ico`. File kit di bawah tersedia di `/brand/variants/` bila sewaktu-waktu dipasang ke aplikasi web.)*
 - `favicon.ico`: Multi-size favicon (16px, 32px, 48px).
 - `favicon.svg`: Vector favicon tajam untuk browser modern.
 - `favicon-16.png`, `favicon-32.png`, `favicon-48.png`

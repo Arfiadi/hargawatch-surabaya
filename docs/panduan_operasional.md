@@ -110,13 +110,14 @@ Cukup buka PowerShell sebagai **Administrator** di folder proyek, lalu jalankan:
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/setup_task_scheduler.ps1
 ```
-Skrip ini akan secara otomatis mendaftarkan task harian bernama `HargaWatch_Daily_Pipeline` pada pukul **06:00 AM WIB** lengkap dengan opsi anti-gagal (*run as soon as possible after missed*).
+Skrip ini akan secara otomatis mendaftarkan task harian bernama **`HargaWatch Update Harian`** pada pukul **07:00 WIB** dan saat **Logon** (jeda 1 menit) dengan opsi anti-gagal (`StartWhenAvailable`), mengeksekusi silent `scripts/run_background.vbs` → `scripts/update_catchup_task.cmd` (`update_catchup.py` → `run_forecasting.py` → `generate_daily_alerts.py`, log ke `logs/catchup_YYYY-MM-DD.log`).
 
-### Metode Manual (GUI Windows):
+### Metode Manual / Alternatif (`run_pipeline.bat`):
+Jika ingin mendaftarkan runner lengkap manual (`update_harian.py` → cek freshness → `run_forecasting.py` → `generate_daily_alerts.py`, log ke `logs/daily_pipeline.log`):
 1. Tekan tombol **Windows + R** pada keyboard, ketik **`taskschd.msc`** lalu tekan **Enter**.
 2. Pada panel sebelah kanan (*Actions*), klik **Create Basic Task...**
-   * **Name:** `HargaWatch_Daily_Pipeline`
-   * **Trigger:** Daily (Harian), atur jam **06:00:00 AM**.
+   * **Name:** `HargaWatch Update Harian` (atau nama khusus untuk runner manual).
+   * **Trigger:** Daily (Harian), mis. pukul **07:00:00 AM**.
    * **Action:** Start a program.
    * **Program/script:** Pilih file batch:
      ```text
@@ -129,16 +130,16 @@ Skrip ini akan secara otomatis mendaftarkan task harian bernama `HargaWatch_Dail
 3. **Pengaturan Anti-Gagal (Tab Settings):**
    * Klik ganda task yang baru dibuat.
    * Centang opsi: **`Run task as soon as possible after a scheduled start is missed`**.
-   * *Manfaat:* Jika laptop mati pada jam 06:00 pagi dan baru dinyalakan jam 08:00, Windows akan **langsung otomatis mengejar eksekusi pipeline**.
+   * *Manfaat:* Jika laptop mati pada jam terjadwal dan baru dinyalakan nanti, Windows akan **langsung otomatis mengejar eksekusi pipeline**.
 
 ---
 
 ## 4. Pengecekan Kesehatan Harian (Daily Health Check)
 
-Setelah jam 06:00 pagi (atau setelah laptop dinyalakan), lakukan pengecekan sederhana untuk memastikan pipeline berjalan sempurna:
+Setelah jadwal berjalan (atau setelah laptop dinyalakan), lakukan pengecekan sederhana untuk memastikan pipeline berjalan sempurna:
 
 1. Buka folder **`logs/`** di proyek Anda.
-2. Buka file **`daily_pipeline.log`** menggunakan Notepad / VSCode.
+2. Untuk task scheduler otomatis (`update_catchup_task.cmd`), buka file **`catchup_YYYY-MM-DD.log`** terbaru dan pastikan berakhir dengan `===== SUKSES PIPELINE LENGKAP =====`. Untuk eksekusi manual `run_pipeline.bat`, buka **`daily_pipeline.log`** dan pastikan terdapat teks keberhasilan:
 3. Gulir ke baris paling bawah. Pastikan terdapat teks keberhasilan:
    ```text
    =================================================================
@@ -157,7 +158,7 @@ Setelah jam 06:00 pagi (atau setelah laptop dinyalakan), lakukan pengecekan sede
 
 ### Kasus A: Server SISKAPERBAPO Sedang Down / Timeout
 * **Gejala:** Step scraping mengeluarkan log timeout atau gagal mengambil tanggal kemarin.
-* **Solusi Otomatis:** Scraper menggunakan [`RobustDataFetcher`](file:///d:/ARFI/Kuliah/Project/project-semester5/hargawatch-surabaya/src/pipeline/fetcher.py) yang melakukan *auto-retry 3 kali* dengan *exponential backoff*. Jika seluruh retry gagal, sistem menerapkan *bounded forward-fill* (limit 7 hari) sehingga data deret waktu tidak akan berlubang.
+* **Solusi Otomatis:** Scraper menggunakan [`RobustDataFetcher`](../src/pipeline/fetcher.py) yang melakukan *auto-retry 3 kali* dengan *exponential backoff*. Jika seluruh retry gagal, sistem menerapkan *bounded forward-fill* (limit 7 hari) sehingga data deret waktu tidak akan berlubang.
 * **Solusi Manual (Catch-Up):** Begitu server SISKAPERBAPO kembali pulih pada siang/sore hari, jalankan skrip pengisian tanggal tertinggal:
   ```powershell
   .\.venv\Scripts\python scripts/update_catchup.py
@@ -166,7 +167,7 @@ Setelah jam 06:00 pagi (atau setelah laptop dinyalakan), lakukan pengecekan sede
 ### Kasus B: Koneksi Internet Lambat / Supabase Timeout
 * **Gejala:** Log mencetak peringatan koneksi database.
 * **Solusi:** 
-  1. Modul [`src/utils/ingest_supabase.py`](file:///d:/ARFI/Kuliah/Project/project-semester5/hargawatch-surabaya/src/utils/ingest_supabase.py) memiliki *automatic port fallback* (mencoba port 6543 Transaction Pooler, lalu otomatis berpindah ke port 5432 Session Pooler jika terjadi kegagalan koneksi).
+  1. Modul [`src/utils/ingest_supabase.py`](../src/utils/ingest_supabase.py) memiliki *automatic port fallback* (mencoba port 6543 Transaction Pooler, lalu otomatis berpindah ke port 5432 Session Pooler jika terjadi kegagalan koneksi).
   2. Sistem juga dilengkapi *Local CSV Caching*. Prediksi forecasting akan otomatis menggunakan data cadangan lokal `data/processed/fact_harga_pasar.csv` tanpa menghentikan pipeline (*zero-downtime*).
 
 ### Kasus C: Notifikasi Telegram Gagal Terkirim
@@ -193,11 +194,11 @@ Dalam operasional harian, model `.pkl` yang sudah tersimpan **tidak perlu di-ret
 * **Kondisi Khusus:** Jika terjadi perubahan harga ekstrem yang mengubah struktur ekonomi makro (misalnya kenaikan harga BBM nasional atau perubahan drastis HET pangan pemerintah).
 
 ### Cara Melakukan Retraining:
-Jalankan runner eksperimen paralel multi-core di terminal:
+Jalankan runner retraining terpadu di terminal:
 ```powershell
-python scripts/run_parallel_commodity_experiments.py --workers 4 --force-all
+.\.venv\Scripts\python scripts/run_unified_retraining.py
 ```
-Skrip ini akan menelan seluruh riwayat harga mutakhir, melatih model dengan bobot terbaru, dan memperbarui seluruh file `.pkl` di folder `models/forecasting/` serta file `models/forecasting/registry.json`.
+Skrip ini akan menelan seluruh riwayat harga mutakhir untuk 37 komoditas, menerapkan *Parsimony Rule* ($\ge 3\%$ perbaikan WAPE relatif), menyimpan 7+ model champion `.pkl` ke `models/forecasting/`, dan memperbarui `models/forecasting/registry.json`.
 
 ### SOP Verifikasi SHA-256 & Keamanan Model (.pkl)
 Setiap kali model champion selesai dilatih atau diperbarui, digest integritas SHA-256 wajib dihitung dan dicatat di `models/forecasting/registry.json`:
@@ -205,7 +206,7 @@ Setiap kali model champion selesai dilatih atau diperbarui, digest integritas SH
 python scripts/update_registry_hashes.py
 ```
 * Pipeline produksi `scripts/run_forecasting.py` menerapkan prinsip *fail-closed*: model non-Naive tanpa SHA-256 yang cocok akan langsung ditolak sebelum `pickle.load` dipanggil.
-* Ke-10 file biner champion `.pkl` disimpan di dalam Git tracking sebagai artefak terverifikasi (*audited blobs*).
+* Ke-7 file biner champion `.pkl` yang aktif di `registry.json` disimpan di dalam Git tracking sebagai artefak terverifikasi (*audited blobs*).
 
 ### SOP Integritas Data & Manifest Provenance
 * Dataset di produksi tidak pernah memakai mock secara senyap (*zero silent mock fallback*).
@@ -231,4 +232,4 @@ python -c "from src.analytics.features import write_dataset_manifest; write_data
 | **Menghitung & Memperbarui SHA-256 Registry** | `python scripts/update_registry_hashes.py` |
 | **Memperbarui Provenance Manifest Cache CSV** | `python -c "from src.analytics.features import write_dataset_manifest; write_dataset_manifest()"` |
 | **Memasang Otomasi Windows Task Scheduler** | `powershell -ExecutionPolicy Bypass -File scripts/setup_task_scheduler.ps1` |
-| **Menjalankan Seluruh Unit Test Suite (94 Tests)** | `.\.venv\Scripts\pytest tests/` |
+| **Menjalankan Seluruh Unit Test Suite (112 Tests)** | `.\.venv\Scripts\pytest tests/` |

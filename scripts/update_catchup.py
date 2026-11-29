@@ -162,7 +162,7 @@ def sinkron_inflasi(cur, conn):
 
     if raw_dir.exists() and any(raw_dir.glob("*.csv")):
         try:
-            import preprocessing_final as pf
+            from src.pipeline import preprocessing_final as pf
             pf.buat_fact_inflasi()  # tulis ulang fact_inflasi.csv dari raw
         except Exception as e:
             print(f"Inflasi : [!] regen silver gagal ({e}), pakai CSV silver yang ada")
@@ -188,7 +188,7 @@ def sinkron_inflasi(cur, conn):
 def cek_inflasi_bps():
     """Info bulan baru BPS via WebAPI (hanya log, tidak mengubah data)."""
     try:
-        import download_inflasi_bps as dib
+        from src.pipeline import download_inflasi_bps as dib
         dib.main([])
     except SystemExit:
         pass

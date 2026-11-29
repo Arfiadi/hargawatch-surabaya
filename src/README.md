@@ -73,7 +73,7 @@ flowchart TD
 ## System Verification
 
 ```bash
-# Jalankan seluruh rangkaian test unit dan integrasi backend (79 tests)
+# Jalankan seluruh rangkaian test unit dan integrasi backend (112 tests collected)
 pytest tests/ -v
 
 # Jalankan test khusus modul EWS

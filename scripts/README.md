@@ -12,7 +12,7 @@ Direktori `scripts/` merupakan lapisan orkestrator eksekutif (*Execution & Opera
 3. **Multi-Step Trajectory Forecasting ($H=1..14$):** Memuat artefak model champion terverifikasi, mengeksekusi rekayasa fitur dinamis (*zero lookahead bias*), dan menghasilkan interval ketidakpastian ($p_{10}, p_{50}, p_{90}$) untuk 37 komoditas pangan aktif.
 4. **Adaptive Early Warning System (EWS):** Menghitung matriks risiko gabungan 4 pilar (Tren, Volatilitas dengan *plateau amnesia prevention*, Disparitas Spasial Grosir Keputran, dan Sinyal Bahaya Model ML).
 5. **Stakeholder Alert Dispatching:** Mengevaluasi komoditas berstatus `WASPADA` dan `TINGGI`, memformat ringkasan krisis, dan mengirimkan notifikasi instan ke Bot Telegram Satgas Pangan.
-6. **Parallel Multi-Core Experimentation & Retraining:** Melatih ulang arsitektur champion (LightGBM, CatBoost, XGBoost, Naive Last Value, SMA) melalui *rolling-origin walk-forward backtesting* secara paralel.
+6. **Unified Multi-Commodity Retraining:** Melatih ulang seluruh 37 komoditas aktif melalui *rolling-origin walk-forward backtesting* dengan *Parsimony Rule* ($\ge 3\%$ perbaikan WAPE relatif).
 
 ### System Boundaries
 * **Hulu (*Upstream*):** Web portal SISKAPERBAPO Jatim, Open-Meteo ERA5 Reanalysis API, BPS Jawa Timur, dan model champion registry (`models/forecasting/registry.json`).
@@ -20,19 +20,22 @@ Direktori `scripts/` merupakan lapisan orkestrator eksekutif (*Execution & Opera
 
 ```mermaid
 flowchart TD
-    subgraph SCHEDULER["Trigger Layer (Windows Task Scheduler / CLI)"]
-        BAT["run_pipeline.bat"]
-        BAT --> MASTER["scripts/run_daily_pipeline.py"]
+    subgraph SCHEDULER["Trigger Layer (Windows Task Scheduler / Manual Batch)"]
+        TASK["setup_task_scheduler.ps1 → update_catchup_task.cmd (07:00 / Logon)"]
+        BAT["run_pipeline.bat → scripts/run_daily_pipeline.py (Manual / Batch)"]
     end
 
     subgraph STAGE1["Stage 1: Ingestion & Enrichment Engine"]
-        MASTER -->|Step 1| HARIAN["scripts/update_harian.py"]
-        HARIAN -->|RobustFetcher| SISKA["SISKAPERBAPO Jatim (6 Pasar)"]
-        HARIAN -->|Forward-Fill Imputation| SUPA_SILVER[("Supabase: fact_harga_pasar & fact_harga_produsen")]
+        TASK -->|Catch-Up| CATCH["scripts/update_catchup.py"]
+        BAT -->|Daily Scrape| HARIAN["scripts/update_harian.py"]
+        CATCH -->|RobustFetcher| SISKA["SISKAPERBAPO Jatim (6 Pasar)"]
+        HARIAN -->|RobustFetcher| SISKA
+        SISKA -->|Forward-Fill Imputation| SUPA_SILVER[("Supabase: fact_harga_pasar & fact_harga_produsen")]
     end
 
     subgraph STAGE2["Stage 2: Inference & EWS Scoring"]
-        MASTER -->|Step 2| FC_STEP["scripts/run_forecasting.py --from-db"]
+        TASK --> FC_STEP["scripts/run_forecasting.py --horizon 14 --from-db --all-commodities"]
+        BAT --> FC_STEP
         REGISTRY["models/forecasting/registry.json"] -->|Integrity SHA-256| FC_STEP
         SUPA_SILVER -->|Lag & Lead Features| FC_STEP
         FC_STEP -->|p10, p50, p90| SUPA_GOLD[("Supabase: fact_forecast")]
@@ -40,7 +43,8 @@ flowchart TD
     end
 
     subgraph STAGE3["Stage 3: Evaluation & Alerting"]
-        MASTER -->|Step 3| TG_STEP["scripts/generate_daily_alerts.py"]
+        TASK --> TG_STEP["scripts/generate_daily_alerts.py"]
+        BAT --> TG_STEP
         SUPA_EWS --> TG_STEP
         TG_STEP -->|Filter WASPADA / TINGGI| TELEGRAM["Telegram Bot Satgas Pangan"]
     end
@@ -64,25 +68,24 @@ flowchart TD
   - `--tanggal <YYYY-MM-DD>` *(opsional)*: Tanggal target (default: kemarin WIB).
   - *Exit Codes*: `0` (sukses atau hari libur resmi pasar tutup), `1` (kegagalan scraping/koneksi).
 
-- `update_catchup.py`: Deteksi gap historis (hingga 400 hari ke belakang) dan backfill multivariat (pasar, produsen, cuaca).
+- `update_catchup.py`: Deteksi gap historis dan backfill multivariat (pasar, produsen, cuaca, inflasi).
   - `--maks <int>` *(default: 40)*: Batas maksimum tanggal bolong yang diproses dalam 1 sesi.
   - `--mulai <YYYY-MM-DD>` *(opsional)*: Titik awal pemaksaan pencarian tanggal bolong.
-  - `--jendela <int>` *(default: 30)*: Jendela hari minimum yang selalu diverifikasi.
 
 - `run_forecasting.py`: Mesin inferensi produksi untuk peramalan harga pangan 14 hari ke depan dan kalkulasi 4 pilar risiko EWS.
   - `--horizon <int>` *(default: 14)*: Horizon ramalan ($H=1..14$).
+  - `--all-commodities` *(flag)*: Jalankan inferensi untuk seluruh 37 komoditas (tanpa flag hanya 7 komoditas prioritas).
+  - `--use-weather` *(flag)*: Memaksa pengaktifan fitur cuaca (nonaktif secara default).
   - `--from-db` *(flag)*: Menarik data input langsung dari Supabase PostgreSQL (dengan fallback otomatis ke CSV lokal).
   - `--local-only` *(flag)*: Tidak melakukan upsert ke Supabase, hanya menyimpan output ke `data/processed/fact_forecast.csv` dan `data/processed/fact_early_warning.csv`.
-  - `--komoditas-id <int>` *(opsional)*: Menjalankan inferensi hanya untuk satu komoditas spesifik.
 
-- `generate_daily_alerts.py`: Evaluasi skor risiko gabungan dari tabel EWS untuk tanggal mutakhir dan menyiarkan notifikasi ke grup Satgas Pangan Telegram.
-  - `--date <YYYY-MM-DD>` *(opsional)*: Tanggal record EWS yang dievaluasi (default: tanggal terbaru yang tersedia).
+- `generate_daily_alerts.py`: Evaluasi skor risiko gabungan dari `data/processed/fact_early_warning.csv` dan menyiarkan notifikasi ke grup Satgas Pangan Telegram.
 
-- `run_parallel_commodity_experiments.py`: Harness retraining paralel multi-core untuk seluruh 37 komoditas pangan aktif.
-  - `--workers <int>` *(default: 4)*: Jumlah proses pekerja konkuren (`ProcessPoolExecutor`).
-  - `--horizon <int>` *(default: 7)*: Horizon evaluasi benchmark.
-  - `--force-all` *(flag)*: Memaksa pelatihan ulang seluruh komoditas tanpa membaca checkpoint cache.
-  - `--commodities <id1,id2>` *(opsional)*: Membatasi daftar ID komoditas yang dieksekusi.
+- `run_unified_retraining.py`: Harness retraining & benchmarking terpadu untuk seluruh 37 komoditas pangan aktif (*Parsimony Rule* $\ge 3\%$ WAPE relatif).
+
+- `update_registry_hashes.py`: Utilitas CLI untuk menghitung ulang digest SHA-256 model `.pkl` ke `models/forecasting/registry.json`.
+
+- `experiments/run_apple_to_apple_experiment.py`: Skrip eksperimen ad-hoc perbandingan 6 arsitektur *multi-step forecasting* pada komoditas 39 dan 50.
 
 ### Windows Automation Scripts
 - `setup_task_scheduler.ps1`: Skrip registrasi otomatis Windows Task Scheduler untuk tugas harian.
@@ -114,7 +117,7 @@ flowchart TD
 ## Verification
 
 ```bash
-# 1. Jalankan unit dan integrasi test lengkap (79 tests)
+# 1. Jalankan unit dan integrasi test lengkap (112 tests collected)
 pytest tests/ -v
 
 # 2. Jalankan test terarah modul peramalan dan EWS

@@ -5,7 +5,7 @@
 > **Status:** Approved / Production-Ready Specification  
 > **Target Rilis:** Semester 5 Capstone / Live Production Deployment  
 > **Target Stack:** Next.js 15 (React 19) + Tailwind CSS v4 + Python 3.11/3.13 ML Pipeline + Supabase PostgreSQL  
-> **Dokumen Terkait:** [evaluasi_logis_proyek_hargawatch.md](file:///c:/Users/USER/.gemini/antigravity/brain/a747b00f-5253-4a65-9df7-ad9344da5d29/evaluasi_logis_proyek_hargawatch.md), [ARCHITECTURE.md](file:///d:/ARFI/Kuliah/Project/project-semester5/hargawatch-surabaya/docs/ARCHITECTURE.md), [laporan_eda_komprehensif.md](file:///d:/ARFI/Kuliah/Project/project-semester5/hargawatch-surabaya/docs/laporan_eda_komprehensif.md)
+> **Dokumen Terkait:** [ARCHITECTURE.md](./ARCHITECTURE.md), [laporan_eda_komprehensif.md](./laporan_eda_komprehensif.md)
 
 ---
 
@@ -126,47 +126,34 @@ Penentuan arsitektur pemodelan per komoditas **tidak didasarkan pada asumsi subj
 flowchart TD
     Data["Data Historis Komoditas (fact_harga_pasar)"] --> MetricEval{"Evaluasi Metrik Empiris EDA<br/>(% Zero-Change, CV, Backtest WAPE)"}
 
-    MetricEval -->|Zero-Change < 50% & CV > 0.08<br/>GBDT WAPE < Naive WAPE| T1["TIER 1: GBDT Kuantil (LightGBM/CatBoost/XGBoost)<br/>Cabe Rawit, Bawang Merah, Telur Ayam"]
-    MetricEval -->|Zero-Change >= 80% & CV <= 0.05<br/>Naive WAPE <= GBDT WAPE| T2["TIER 2: Deterministic Naive Last Value Baseline<br/>Beras, Minyak Goreng Curah, Gula Pasir"]
-    MetricEval -->|Zero-Change >= 95%<br/>Harga Flat Sepanjang Tahun| T3["TIER 3: Constant Baseline & Typos Detection<br/>Mi Instan, Susu Kental Manis, Garam"]
+    MetricEval -->|Zero-Change >= 80% / Parsimony < 3%<br/>Baseline Robust| T1["TIER 1: Baseline Robust (30 Komoditas)<br/>29 Naive Last Value + 1 Naive 7d SMA"]
+    MetricEval -->|Zero-Change < 50% & CV > 0.08<br/>GBDT WAPE >= 3% Lebih Baik| T2["TIER 2: ML-Enhanced GBDT (7 Komoditas)<br/>XGBoost / CatBoost Quantile (p10, p50, p90)"]
 
-    T1 --> Out1["Proyeksi Horizon H+1 s.d H+14<br/>Pita Kuantil Ketidakpastian (p10, p50, p90)"]
-    T2 --> Out2["Baseline Deterministik Bebas Overfit<br/>WAPE < 0.5%, Zero Compute"]
-    T3 --> Out3["Verifikasi Kualitas & Integritas Input"]
+    T1 --> Out1["Baseline Deterministik Bebas Overfit<br/>Zero Compute + Diffusion Cone"]
+    T2 --> Out2["Proyeksi Direct H+7 + Persistence Anchor H+1..14<br/>Pita Kuantil Ketidakpastian (p10, p50, p90)"]
 ```
 
-### 4.1 Kriteria Kuantitatif Pembagian Jenjang (Data-Driven Rules)
+### 4.1 Kriteria Kuantitatif Pembagian Jenjang (Two-Tier Parsimony Framework)
 
-#### A. Tier 1: Komoditas Volatil & Bebas Pasar (Prioritas GBDT Kuantil)
-* **Kriteria Empiris EDA:**
-  * Persentase Hari Tanpa Perubahan Harga (% Zero-Change Days) $< 50\%$.
-  * Koefisien Variasi ($CV = \sigma / \mu > 0.08$).
-  * Uji empiris *Walk-Forward Backtesting* membuktikan model GBDT menghasilkan WAPE lebih rendah secara signifikan dibanding Naive Baseline.
-* **Komoditas yang Terbukti Memenuhi Syarat (EDA):**
-  * Cabe Rawit Merah (ID: 50, $CV = 0.32$, WAPE XGBoost = $14.97\%$).
-  * Bawang Merah (ID: 39, $CV = 0.24$, WAPE CatBoost = $8.02\%$).
-  * Telur Ayam Ras (ID: 16, $CV = 0.09$, WAPE XGBoost = $3.04\%$).
-* **Arsitektur Model:** GBDT Kuantil ($\alpha = 0.10, 0.50, 0.90$) untuk menangkap pita ketidakpastian.
-* **Fitur Terpilih:** Lag lokal (1, 2, 3, 7, 14), *rolling statistics* (7d, 14d), transmisi harga Keputran (`keputran_price_lag_1`, `2`, `3`), serta kalender keagamaan (Ramadan, Pra-Ramadan, H-Idulfitri).
+#### A. Tier 1: Komoditas Stabil, Berpagu HET, & FMCG (30 Komoditas — Baseline Robust)
+* **Kriteria Empiris:**
+  * Pergerakan harga jarang berubah atau sangat stabil, maupun tidak melewati aturan *Parsimony* ($\ge 3\%$ perbaikan WAPE relatif dibanding baseline).
+  * Termasuk bahan pokok berpagu (Beras Premium/Medium, Minyak Goreng Curah/Kemasan/MINYAKITA, Gula Kristal Putih), daging/perikanan stabil, serta produk pabrikan (Indomie, Susu Kental Manis, Garam Beryodium).
+* **Arsitektur Model:** **29 `Naive Last Value`** ($\hat{y}_{t+h} = y_t$) dan **1 `Naive 7d SMA`** (Susu Kental Manis Merk Bendera ID 20) dengan kerucut difusi ketidakpastian.
 
-#### B. Tier 2: Komoditas Berpagu Regulasi & Sticky (Prioritas Naive Baseline)
-* **Kriteria Empiris EDA:**
-  * Persentase Hari Tanpa Perubahan Harga (% Zero-Change Days) $\ge 80\%$.
-  * Koefisien Variasi ($CV \le 0.05$).
-  * Hasil backtest membuktikan $\text{WAPE}(\text{Naive}) \le \text{WAPE}(\text{GBDT})$ karena model parametrik overfit mempartisi noise pencatatan.
-* **Komoditas yang Terbukti Memenuhi Syarat (EDA):**
-  * Beras Premium (ID: 2, 88% zero-change, WAPE Naive = $0.21\%$).
-  * Minyak Goreng Curah (ID: 10, 91% zero-change, WAPE Naive = $0.23\%$).
-  * Gula Pasir (ID: 7, 85% zero-change, WAPE Naive = $0.35\%$).
-* **Arsitektur Model:** **`Naive Last Value` ($\hat{y}_{t+h} = y_t$)** menghasilkan error mendekati nol tanpa biaya pelatihan (*zero compute cost*).
-
-#### C. Tier 3: Komoditas FMCG Pabrikan / Ultra-Sticky
-* **Kriteria Empiris EDA:** Perubahan harga hampir nol ($>95\%$ hari flat sepanjang tahun).
-* **Komoditas:** Mi Instan (Indomie), Susu Kental Manis, Garam Beryodium.
-* **Perlakuan:** `Constant Baseline` + fungsi deteksi anomali kesalahan ketik (*typo input*) petugas survei.
-
-#### D. Penanganan Seluruh 37 Komoditas SISKAPERBAPO
-* Komoditas di luar 6 komoditas prioritas di atas dialokasikan ke Tier 1, Tier 2, atau Tier 3 dengan mengacu langsung pada hasil kalkulasi metrik profil data di notebook `notebook/00_data_profiling_global.ipynb` hingga `04_eda_perikanan_dan_lainnya.ipynb`.
+#### B. Tier 2: Komoditas Volatil & Musiman (7 Komoditas — ML-Enhanced GBDT Quantile)
+* **Kriteria Empiris EDA & Backtest:**
+  * Uji empiris *Walk-Forward Backtesting* (`scripts/run_unified_retraining.py`) membuktikan model GBDT menghasilkan WAPE minimal $3\%$ relatif lebih rendah dibanding baseline.
+* **7 Komoditas Champion Aktif (`models/forecasting/registry.json`):**
+  * Cabe Rawit Merah (ID `50`, XGBoost p50, WAPE `14.35%`)
+  * Cabe Merah Keriting (ID `37`, CatBoost p50, WAPE `13.61%`)
+  * Cabe Merah Besar (ID `38`, CatBoost p50, WAPE `13.39%`)
+  * Tomat Merah (ID `46`, XGBoost p50, WAPE `11.65%`)
+  * BUNCIS (ID `48`, XGBoost p50, WAPE `10.42%`)
+  * Bawang Merah (ID `39`, CatBoost p50, WAPE `8.0%`)
+  * Telur Ayam Ras (ID `16`, XGBoost p50, WAPE `2.97%`)
+* **Arsitektur Model:** GBDT Kuantil ($\alpha = 0.10, 0.50, 0.90$) pada target H+7 dengan *Monotone Rearrangement*.
+* **21 Fitur Terpilih:** Lag lokal (`price_current`, lag 1, 2, 3, 7, 14), *rolling statistics* (7d, 14d, delta 1d/7d), transmisi harga Keputran (`keputran_price_lag_1`, `2`, `3`), identitas `pasar_id`, serta 5 fitur kalender target (`target_bulan`, libur nasional, Ramadan, Pra-Ramadan, H-Idulfitri) — tanpa fitur cuaca BMKG.
 
 ---
 
@@ -238,7 +225,7 @@ Berdasarkan hasil kalibrasi pada data historis:
 * Lonjakan harga ekstrem (misal cabai rawit melonjak ke Rp 90.000/kg) **tidak dipotong (non-winsorized)**, karena lonjakan tersebut merepresentasikan sinyal pasar riil yang wajib dipelajari model dan dideteksi EWS.
 
 ### 7.3 Pipeline Eksekusi On-Premise
-* Scraping SISKAPERBAPO dijalankan secara *on-premise* melalui Windows Task Scheduler setiap pagi (pukul 06:00 WIB) guna menjamin keandalan akses terhadap endpoint resmi tanpa terhalang Cloudflare WAF.
+* Scraping SISKAPERBAPO dijalankan secara *on-premise* melalui Windows Task Scheduler setiap pagi (pukul `07:00` WIB + `AtLogOn` via `scripts/setup_task_scheduler.ps1`) guna menjamin keandalan akses terhadap endpoint resmi tanpa terhalang Cloudflare WAF.
 
 ---
 
@@ -248,8 +235,8 @@ Kriteria kelulusan teknis yang dapat diverifikasi secara otomatis:
 
 | Kode AC | Kriteria Kelulusan Biner | Metode Verifikasi | Status |
 | :---: | :--- | :--- | :---: |
-| **AC-01** | Seluruh unit test integritas data, feature engineering, model forecasting, dan EWS lulus tanpa kegagalan. | Eksekusi terminal: `pytest` berakhir dengan **exit code 0** (94 passed, 1 skipped). | ✅ **LULUS** |
-| **AC-02** | Frontend Next.js berhasil di-compile dan di-bundle untuk mode produksi tanpa error sintaksis/tipe. | Eksekusi terminal: `npm --prefix web run build` berakhir dengan **exit code 0** (8/8 static pages generated). | ✅ **LULUS** |
+| **AC-01** | Seluruh unit test integritas data, feature engineering, model forecasting, dan EWS lulus tanpa kegagalan. | Eksekusi terminal: `pytest tests/` berakhir dengan **exit code 0** (`111 passed, 1 skipped` saat `RUN_INTEGRATION != 1`). | ✅ **LULUS** |
+| **AC-02** | Frontend Next.js berhasil di-compile dan di-bundle untuk mode produksi tanpa error sintaksis/tipe. | Eksekusi terminal: `npm --prefix web run build` berakhir dengan **exit code 0** (`9/9 static pages generated`). | ✅ **LULUS** |
 | **AC-03** | Labelisasi transparan `[Pasar Induk]` vs `[Pasar Lingkungan]` terpasang dan filter pasar berfungsi di UI `/`. | Pengujian komponen antarmuka web dan assertion filter pasar. | 🟡 *Dalam Penerapan* |
 | **AC-04** | Pipeline peramalan harian mengekspor proyeksi H+1 s.d H+14 untuk seluruh 37 komoditas SISKAPERBAPO ke Supabase. | Verifikasi record pada tabel `fact_forecast` untuk seluruh 37 ID komoditas (2.912 baris ramalan + 215 baris EWS). | ✅ **LULUS** |
 | **AC-05** | Generator peringatan teks menyusun pesan Markdown dengan data valid dan lulus uji pengiriman Telegram. | Eksekusi `tests/test_alerting.py` lulus dengan verifikasi payload pesan. | ✅ **LULUS** |

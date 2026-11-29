@@ -6,7 +6,7 @@
 
 ## 1. Fondasi Objektif & Metrik Eksperimen
 
-Dokumen ini adalah **Referensi Iteratif Eksperimen (*Living Experimentation Reference*)** yang merangkum temuan faktual data harga pangan Kota Surabaya (2020–2026: 482.215 baris transaksi dari 6 pasar tradisional dan 37 komoditas). Dokumen ini berfungsi menetapkan **kondisi *baseline default*** dan **hipotesis awal** untuk memandu eksperimen peramalan (*forecasting*) dan sistem peringatan dini (*Early Warning System* - EWS).
+Dokumen ini adalah **Referensi Iteratif Eksperimen (*Living Experimentation Reference*)** yang merangkum temuan faktual data harga pangan Kota Surabaya (2020–2026: snapshot awal 482.215 baris per Sep 2026; diperbarui menjadi 488.450 baris per Okt 2026 dari 6 pasar tradisional dan 37 komoditas). Dokumen ini berfungsi menetapkan **kondisi *baseline default*** dan **hipotesis awal** untuk memandu eksperimen peramalan (*forecasting*) dan sistem peringatan dini (*Early Warning System* - EWS).
 
 ### Matriks Keselarasan: Kebutuhan Lapangan vs Metrik Teknis Pemodelan
 
